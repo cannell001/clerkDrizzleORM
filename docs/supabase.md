@@ -287,3 +287,129 @@ What It Does
   As long as the env vars are present and the webhook endpoint  
   is reachable, new Clerk accounts will populate the database   
   automatically.
+
+   I havent seen a signing in SIGNING_SECRET can you show me the 
+  link again to where i can find them
+
+
+• Clerk’s webhook secrets live in the Clerk Dashboard:
+                                                                
+  - Go to https://dashboard.clerk.com → choose your app →       
+    Webhooks (left sidebar).                                    
+  - Click your existing endpoint (or create one). The panel     
+    shows:                                                      
+      - Signing secret (whsec_…) — that’s what you put          
+        in .env.local as SIGNING_SECRET.                        
+      - The endpoint URL you should point at /api/webhooks/     
+        clerk.                                                  
+                                                                
+  If you haven’t added an endpoint yet, hit Create Endpoint,    
+  enter your deployment URL (or a local tunneling URL),         
+  and Clerk will generate a signing secret right there.         
+  Copy it immediately—Clerk only shows it once—then add it      
+  to .env.local:                                                
+                                                                
+  CLERK_PUBLISHABLE_KEY=...                                     
+  CLERK_SECRET_KEY=...
+  SIGNING_SECRET=whsec_...
+  DATABASE_URL=postgresql://...                                 
+                                                                
+  Let me know if you want help wiring the webhook URL or testing
+  it locally.
+
+  Please helo wire the webhook. I do have the create endpoint   
+  dialog open but im not sure what i enter there
+
+
+• Here’s what Clerk needs on that “Create Endpoint” form:       
+
+  - Endpoint URL – point it at your app’s webhook route. In     
+    production, that’s https://your-domain.com/api/webhooks/    
+    clerk. For local testing you’ll need to expose your dev     
+    server with a tunnel (e.g., https://<ngrok-id>.ngrok-       
+    free.app/api/webhooks/clerk) so Clerk can reach it.         
+  - Environment – pick “Development” if this is for local       
+    testing, “Production” for your live site. You can create one
+    per environment.                                            
+  - Events – at minimum enable user.created, since that’s       
+    what the current code handles. You can add others later     
+    if needed.
+                                                                
+  After you hit “Create Endpoint,” Clerk will show the          
+  SIGNING_SECRET. Copy it immediately and add it to .env.local. 
+  Then update your Next.js app’s environment vars and restart   
+  npm run dev. Once Clerk can reach that URL, every new user    
+  will trigger the webhook and populate your Supabase table.    
+
+  If you want to test locally, spin up npm run dev, start a     
+  tunnel (ngrok/cloudflared), paste that tunnel URL into the    
+  endpoint, and then create a user in Clerk’s dashboard to fire 
+  the event.
+
+  Can I use cloudflare tunnels, for example this app will be at 
+  https://clerkdrizzlorm.lafrime.cloud
+
+
+• Yes—Cloudflare Tunnels work great for this. Since
+  your tunnel exposes the dev server at https://
+  clerkdrizzlorm.lafrime.cloud, just use that URL in the Clerk  
+  endpoint:                                                     
+
+  1. Make sure the tunnel is running and proxying your local    
+     Next.js app (e.g., npm run dev on port 3000).              
+  2. In the Clerk “Create Endpoint” dialog:                     
+      - Endpoint URL: https://clerkdrizzlorm.lafrime.cloud/api/ 
+        webhooks/clerk                                          
+      - Environment: Development (or Production if this is your 
+        live domain)                                            
+  2. In the Clerk “Create Endpoint” dialog:
+      - Endpoint URL: https://clerkdrizzlorm.lafrime.cloud/api/ 
+        webhooks/clerk
+      - Environment: Development (or Production if this is your 
+        live domain)
+      - Events: include user.created
+  3. After creating it, copy the SIGNING_SECRET Clerk shows and 
+     add it to .env.local.
+  4. Restart your dev server so it picks up the new env vars.   
+
+  Now, when you create a user via Clerk’s dashboard, the        
+      - Endpoint URL: https://clerkdrizzlorm.lafrime.cloud/api/ 
+        webhooks/clerk
+      - Environment: Development (or Production if this is your 
+        live domain)
+      - Events: include user.created
+  3. After creating it, copy the SIGNING_SECRET Clerk shows and 
+     add it to .env.local.
+  4. Restart your dev server so it picks up the new env vars.   
+
+  Now, when you create a user via Clerk’s dashboard, the        
+      - Environment: Development (or Production if this is your 
+        live domain)
+      - Events: include user.created
+  3. After creating it, copy the SIGNING_SECRET Clerk shows and 
+     add it to .env.local.
+  4. Restart your dev server so it picks up the new env vars.   
+
+  Now, when you create a user via Clerk’s dashboard, the        
+      - Events: include user.created
+  3. After creating it, copy the SIGNING_SECRET Clerk shows and 
+  3. After creating it, copy the SIGNING_SECRET Clerk shows and 
+     add it to .env.local.
+  4. Restart your dev server so it picks up the new env vars.   
+
+  Now, when you create a user via Clerk’s dashboard, the        
+  webhook call will hit https://clerkdrizzlorm.lafrime.cloud/   
+  api/webhooks/clerk, get verified with the signing secret, and 
+  write the user into Supabase.
+
+  How do i escape this session so that i can return later       
+
+                                                                
+• Just stop the dev server (Ctrl+C) and close the terminal      
+  window. When you’re ready to resume, reopen the terminal, cd  
+  back into ClerkDrizzleORM, restart whatever commands you need 
+  (npm run dev, etc.), and everything will pick up where you    
+  left off.  
+
+
+  
