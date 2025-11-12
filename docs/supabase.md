@@ -2,11 +2,11 @@
 
 This project is currently wired up for Neon via the HTTP driver. Below are the steps seen in the terminal session for switching to a self-hosted Supabase PostgreSQL instance.
 
-1. Replace the Neon-specific import in `database/drizzle.ts` with `drizzle-orm/node-postgres` and initialize a `pg` `Pool`.
-2. Remove `@neondatabase/serverless` from `package.json` dependencies and add `pg` (plus `@types/pg` if needed).
-3. Keep `drizzle.config.ts` pointing at `.env.local`, but update `DATABASE_URL` in that file to use the Supabase connection string (include `sslmode=require` or configure the pool’s `ssl` option).
+1. `database/drizzle.js` now imports `drizzle-orm/node-postgres` plus `pg`, creates a `Pool`, and exports `db = drizzle(pool)` for Supabase.
+2. `package.json` swaps out `@neondatabase/serverless` for `pg` to talk to Supabase using node-postgres.
+3. `drizzle.config.mjs` still loads `.env.local`, so update `DATABASE_URL` there to use the Supabase connection string (include `sslmode=require` or rely on the pool’s `ssl` option).
 4. Ensure any code that uses `db` (e.g., `lib/actions/user.action.ts`) runs on the Node runtime instead of the edge, since the node-postgres pool won’t work in edge/serverless environments.
-5. After updating the connection, run `npm run db:generate` and `npm run db:migrate` to confirm Drizzle connects successfully.
+5. After updating the connection, run `npm install` to refresh `package-lock.json`, then run `npm run db:generate` and `npm run db:migrate` to confirm Drizzle connects successfully.
 /***************Original On Screen---
 Once those steps are complete, the app should target the Supabase Postgres database instead of Neon.
 
@@ -82,3 +82,113 @@ Explored
 
 • Wrote the migration notes into docs/supabase.md:1 so you have the Neon→Supabase      
 
+I'll outline the key file changes swapping in the new database
+  driver, highlight that package-lock.json wasn’t updated so    
+  the user needs to run npm install, and include next steps like
+  updating .env.local and rerunning migration commands—all while
+  noting tests weren’t run and the docs still include prior     
+  output as requested.                                          
+                                                                
+─ Worked for 1m 52s ────────────────────────────────────────────
+
+• Supabase Changes
+
+  - database/drizzle.ts:1-20 now uses drizzle-orm/node-postgres 
+    with a pg Pool, adds an explicit DATABASE_URL guard, and    
+    enables SSL automatically for production so the connection  
+    works with self-hosted Supabase.
+  - package.json:15-33 swaps the Neon driver dependency for pg  
+    and adds @types/pg so TypeScript understands the pool; no   
+    other scripts needed to change.                             
+  - docs/supabase.md:1-9 documents the new setup and            
+    verification steps (the remainder of the file still captures    the terminal output you asked to preserve earlier).         
+                                                                
+  Next Steps                                                    
+                                                                
+  1. Run npm install to refresh package-lock.json and actually  
+     pull in pg/@types/pg (the lockfile still reflects the old  
+     Neon dependency until you do).
+  2. Update .env.local so DATABASE_URL points at your Supabase  
+     instance, including sslmode=require if needed.
+  3. Verify the connection by running npm run db:generate / npm 
+     run db:migrate or any query against db; keep these calls on
+     the Node runtime since the new pool is not edge-compatible.
+
+     I may have made a mistake. I deleted the packagelock.json,    
+  ran npm install and gor these errors
+                                                                
+
+• No worries—it happens. Could you share the error output       
+  from npm install (just the relevant lines)? That’ll help me   
+  pinpoint what went wrong and suggest the fix.                 
+
+
+› /c/Users/jeremy/Documents/_FALL_2025/week_14/ClerkDrizzleORM  
+  ClerkDrizzleORM $ npm install
+  npm error code ERESOLVE                                       
+  npm error ERESOLVE unable to resolve dependency tree          
+  npm error                                                     
+  npm error While resolving: clerk-nextjs-neon@0.1.0            
+  npm error Found: next@15.2.1                                  
+  npm error node_modules/next                                   
+  npm error   next@"15.2.1" from the root project               
+  npm error                                                     
+  npm error Could not resolve dependency:                       
+  npm error peer next@"^13.5.7 || ^14.2.25 || ^15.2.3 || ^16"   
+  from @clerk/nextjs@6.35.0                                     
+  npm error node_modules/@clerk/nextjs                          
+  npm error   @clerk/nextjs@"^6.12.3" from the root project       npm error                                                     
+  npm error to accept an incorrect (and potentially broken)     
+  dependency resolution.
+  npm error
+  npm error
+  npm error For a full report see:
+  npm error C:\Users\jeremy\AppData\Local\npm-cache\_logs\2025- 
+  11-12T13_55_28_903Z-eresolve-report.txt
+  npm error A complete log of this run can be found in: C:      
+  \Users\jeremy\AppData\Local\npm-cache\_logs\2025-11-
+  12T13_55_28_903Z-debug-0.log
+                                                                
+
+• npm is blocking the install because the newer @clerk/
+  nextjs@6.35.0 package—pulled in when you reinstalled—requires 
+  next ^13.5.7 || ^14.2.25 || ^15.2.3 || ^16, but your project  
+  still pins next@15.2.1. To get npm install working again      
+  you need to resolve that peer conflict before regenerating    
+  package-lock.json.                                            
+                                                                
+  What to do:                                                   
+                                                                
+  - Option 1 (recommended): bump next in package.json from      
+    15.2.1 to 15.2.3 (or any compatible version listed above),  
+    then re-run npm install. This keeps @clerk/nextjs at the    
+    latest version the lockfile tried to pull.                  
+  - Option 2: revert @clerk/nextjs to the older version you     
+    originally had (e.g. 6.12.3) before rerunning the install.  
+    That version was compatible with next@15.2.1, but you’ll    
+    lose any fixes in newer Clerk releases.                     
+                                                                
+  After updating whichever dependency you choose, run npm       
+  install again to regenerate package-lock.json. If you still   
+  see conflicts, share the new error message and I’ll help debug
+  further.
+ 
+ All TypeScript has been replaced with JavaScript/JSX:
+                                                                
+  - app/layout.jsx, app/page.jsx, and every route/layout under  
+    app/(auth|root) plus app/api/webhooks/clerk/route.js now use    plain JS/JSX with runtime-safe guards (e.g., Clerk webhook  
+    defaults for missing names).
+  - Shared utilities/components (components/ui/button.jsx,      
+    lib/utils.js, lib/actions/user.action.js) and database      
+    files (database/drizzle.js, database/schema.js) were        
+    ported; Drizzle config now targets the JS schema            
+    (drizzle.config.mjs).                                       
+  - Global configs were aligned: TS config removed,             
+    jsconfig.json supplies the @/* alias, next.config.mjs and   
+    middleware.js are pure JS, and ESLint no longer extends the 
+    TypeScript preset (eslint.config.mjs).                      
+  - package.json drops all @types/* and typescript, keeps       
+    next@15.2.3, pg, etc., matching the regenerated package-    
+    lock.json.                                                  
+  - docs/supabase.md was updated to reference the new JS        
+    filenames. 
